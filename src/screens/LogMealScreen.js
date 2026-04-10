@@ -11,6 +11,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { insertMeal } from '../database/db';
 
+import { useStore } from '../store/useStore';
+
 const InputField = ({ label, value, onChangeText, placeholder, keyboardType = 'default' }) => (
   <View className="mb-6">
     <Text className="text-text-secondary text-sm font-semibold mb-2 ml-1">{label}</Text>
@@ -31,14 +33,16 @@ export default function LogMealScreen({ navigation }) {
   const [protein, setProtein] = useState('');
   const [carbs, setCarbs] = useState('');
   const [fat, setFat] = useState('');
+  const userPhone = useStore(state => state.userPhone);
 
   const insets = useSafeAreaInsets();
 
   const handleSave = async () => {
-    if (!name || !calories) return;
+    if (!name || !calories || !userPhone) return;
 
     try {
       await insertMeal(
+        userPhone,
         name,
         parseInt(calories) || 0,
         parseFloat(protein) || 0,
@@ -50,6 +54,7 @@ export default function LogMealScreen({ navigation }) {
       console.log('Error saving meal:', error);
     }
   };
+
 
   return (
     <KeyboardAvoidingView

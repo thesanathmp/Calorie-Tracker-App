@@ -1,6 +1,10 @@
 import { create } from 'zustand';
 
 export const useStore = create((set) => ({
+  // User Authentication
+  userPhone: null,
+  setUserPhone: (phone) => set({ userPhone: phone }),
+
   // Daily totals
   totalCalories: 0,
   totalProtein: 0,
@@ -52,6 +56,35 @@ export const useStore = create((set) => ({
     profile: { ...state.profile, ...p },
     calorieGoal: p.daily_calories || state.calorieGoal,
     waterGoal: p.water_goal || state.waterGoal,
-    waterReminderEnabled: !!p.water_reminder,
+    waterReminderEnabled: p.water_reminder !== undefined ? !!p.water_reminder : state.waterReminderEnabled,
   })),
+
+  logoutReset: () => set({
+    totalCalories: 0,
+    totalProtein: 0,
+    totalCarbs: 0,
+    totalFat: 0,
+    calorieGoal: 2000,
+    proteinGoal: 150,
+    carbsGoal: 250,
+    fatGoal: 65,
+    waterGoal: 2000,
+    waterReminderEnabled: false,
+    todaysMeals: [],
+    streak: 0,
+    profileCompletion: 0,
+    profile: {
+      name: '',
+      age: '',
+      gender: 'Male',
+      height: '',
+      weight: '',
+      goal: 'Maintain Weight',
+      daily_calories: 2000,
+      water_goal: 2000,
+      water_reminder: 0,
+    },
+  }),
 }));
+
+

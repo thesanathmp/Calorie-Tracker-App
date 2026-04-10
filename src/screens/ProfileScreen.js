@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store/useStore';
 import { saveProfile, getProfile } from '../database/db';
 import { requestNotificationPermission, scheduleWaterReminders, cancelWaterReminders } from '../utils/notifications';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const LabelConfig = ({ label }) => (
   <Text className="text-text-secondary text-sm font-semibold mb-2 ml-1">{label}</Text>
@@ -49,7 +50,7 @@ const SelectionChip = ({ label, isSelected, onPress }) => (
 
 export default function ProfileScreen({ navigation }) {
   const insets = useSafeAreaInsets();
-  const { profile, setProfile, setProfileCompletion } = useStore();
+  const { userPhone, setUserPhone, profile, setProfile, setProfileCompletion, logoutReset } = useStore();
 
   const [form, setForm] = useState({
     name: '',
@@ -65,8 +66,9 @@ export default function ProfileScreen({ navigation }) {
 
   useEffect(() => {
     const loadProfile = async () => {
+      if (!userPhone) return;
       try {
-        const storedProfile = await getProfile();
+        const storedProfile = await getProfile(userPhone);
         if (storedProfile) {
           const profileData = {
             name: storedProfile.name || '',
@@ -84,23 +86,34 @@ export default function ProfileScreen({ navigation }) {
         } else if (profile.name) {
           setForm({
             ...profile,
-            age: profile.age.toString(),
-            height: (profile.height || '').toString(),
-            weight: (profile.weight || '').toString(),
-            daily_calories: profile.daily_calories.toString(),
-            water_goal: profile.water_goal.toString(),
-            water_reminder: profile.water_reminder,
+            age: (profile.age ?? '').toString(),
+            height: (profile.height ?? '').toString(),
+            weight: (profile.weight ?? '').toString(),
+            daily_calories: (profile.daily_calories ?? 2000).toString(),
+            water_goal: (profile.water_goal ?? 2000).toString(),
+            water_reminder: !!profile.water_reminder,
           });
         }
+
       } catch (error) {
         console.error('Error loading profile:', error);
+        const msg = error?.message || (typeof error === 'string' ? error : 'Unknown error');
+        Alert.alert('Load Error', `Failed to load profile details: ${msg}`);
       }
     };
+
+
     loadProfile();
-  }, []);
+  }, [userPhone]);
 
   const handleSave = async () => {
     const { name, age, gender, height, weight, goal, daily_calories, water_goal, water_reminder } = form;
+
+    if (!userPhone) {
+      Alert.alert('Error', 'User not logged in.');
+      navigation.replace('Login');
+      return;
+    }
 
     if (!name || !age || !height || !weight || !daily_calories || !water_goal) {
       Alert.alert('Missing Info', 'Please fill in all the required fields.');
@@ -109,18 +122,19 @@ export default function ProfileScreen({ navigation }) {
 
     const profileData = {
       name,
-      age: parseInt(age),
+      age: parseInt(age) || 0,
       gender,
-      height: parseFloat(height),
-      weight: parseFloat(weight),
+      height: parseFloat(height) || 0,
+      weight: parseFloat(weight) || 0,
       goal,
-      daily_calories: parseInt(daily_calories),
-      water_goal: parseInt(water_goal),
+      daily_calories: parseInt(daily_calories) || 2000,
+      water_goal: parseInt(water_goal) || 2000,
       water_reminder: water_reminder ? 1 : 0,
     };
 
+
     try {
-      await saveProfile(profileData);
+      await saveProfile(userPhone, profileData);
       setProfile(profileData);
       setProfileCompletion(100);
 
@@ -132,13 +146,34 @@ export default function ProfileScreen({ navigation }) {
         await cancelWaterReminders();
       }
 
-      Alert.alert('Success ✨', 'Your profile details and reminders have been updated locally.');
+      Alert.alert('Success ✨', 'Your profile details and reminders have been updated.');
       navigation.goBack();
     } catch (error) {
       console.error('Error saving profile:', error);
-      Alert.alert('Error', 'Failed to save profile. Please try again.');
+      const msg = error?.message || (typeof error === 'string' ? error : 'Unknown error');
+      Alert.alert('Error', `Failed to save profile: ${msg}`);
     }
   };
+
+
+
+
+
+  const handleLogout = async () => {
+    try {
+      await AsyncStorage.removeItem('userPhone');
+      await AsyncStorage.removeItem('loginTimestamp');
+      logoutReset();
+      setUserPhone(null);
+    } catch (error) {
+
+      console.error('Logout error:', error);
+    }
+  };
+
+
+
+
 
   const updateForm = (key, value) => setForm(prev => ({ ...prev, [key]: value }));
 
@@ -273,6 +308,13 @@ export default function ProfileScreen({ navigation }) {
           onPress={handleSave}
           activeOpacity={0.8}>
           <Text className="text-white text-lg font-bold">Save Profile</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          className="bg-red-500/10 border border-red-500/20 rounded-2xl py-4 items-center justify-center mb-4"
+          onPress={handleLogout}
+          activeOpacity={0.8}>
+          <Text className="text-red-500 text-lg font-bold">Log Out</Text>
         </TouchableOpacity>
 
         <TouchableOpacity

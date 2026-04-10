@@ -12,12 +12,15 @@ import {
   Image,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useStore } from '../store/useStore';
 
 export default function LoginScreen({ navigation }) {
   const [phoneNumber, setPhoneNumber] = useState('');
   const [otp, setOtp] = useState(['', '', '', '']);
   const [isOtpSent, setIsOtpSent] = useState(false);
   const insets = useSafeAreaInsets();
+  const setUserPhone = useStore(state => state.setUserPhone);
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(30)).current;
@@ -47,12 +50,20 @@ export default function LoginScreen({ navigation }) {
     }
   };
 
-  const handleVerifyOtp = () => {
+  const handleVerifyOtp = async () => {
     if (otp.every(digit => digit.length === 1)) {
-      // Simulate verification and navigate
-      navigation.replace('Home');
+      try {
+        // Save phone number and login timestamp for session management
+        await AsyncStorage.setItem('userPhone', phoneNumber);
+        await AsyncStorage.setItem('loginTimestamp', Date.now().toString());
+        setUserPhone(phoneNumber);
+      } catch (error) {
+        console.error('Login error:', error);
+      }
     }
   };
+
+
 
   const handleOtpChange = (value, index) => {
     const newOtp = [...otp];

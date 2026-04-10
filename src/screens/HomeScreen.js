@@ -205,6 +205,7 @@ function ProfileProgress({ percentage }) {
 // --- Main Screen ---
 export default function HomeScreen({ navigation }) {
   const {
+    userPhone,
     totalCalories,
     totalProtein,
     totalCarbs,
@@ -222,27 +223,36 @@ export default function HomeScreen({ navigation }) {
     setStreak,
     setProfile,
     setProfileCompletion,
+    logoutReset,
   } = useStore();
 
   const [showPopup, setShowPopup] = useState(false);
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
+    if (!userPhone) {
+      navigation.replace('Login');
+      return;
+    }
+
     if (profileCompletion === 0) {
       const timer = setTimeout(() => {
         setShowPopup(true);
       }, 1000);
       return () => clearTimeout(timer);
     }
-  }, [profileCompletion]);
+  }, [profileCompletion, userPhone]);
+
 
   const loadData = useCallback(async () => {
+    if (!userPhone) return;
+
     try {
       const [meals, totals, history, profileData] = await Promise.all([
-        getMealsForToday(),
-        getDailyTotals(),
-        getDailyCaloriesHistory(),
-        getProfile(),
+        getMealsForToday(userPhone),
+        getDailyTotals(userPhone),
+        getDailyCaloriesHistory(userPhone),
+        getProfile(userPhone),
       ]);
       setTodaysMeals(meals);
       setDailyTotals(totals);
@@ -250,7 +260,12 @@ export default function HomeScreen({ navigation }) {
       if (profileData) {
         setProfile(profileData);
         setProfileCompletion(100);
+      } else {
+        // Essential: Clear old user data if this is a new/empty user
+        logoutReset();
+        setProfileCompletion(0);
       }
+
 
       // --- Calculate Streak ---
       let calculatedStreak = 0;
